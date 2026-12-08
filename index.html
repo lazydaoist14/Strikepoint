@@ -108,6 +108,14 @@ input[type=range]{flex:1;accent-color:var(--ac);height:28px}
  <div id="net"><h2>Play online with a friend</h2>
   <input id="nick" maxlength="14" placeholder="Your name" autocomplete="off">
   <div id="netBody"></div></div>
+ <div id="ownerBox" class="ownerOnly hide" style="display:flex;flex-direction:column;gap:8px;padding-top:12px;border-top:1px solid var(--line)">
+  <h2 style="margin:0">Owner</h2>
+  <div class="nm">Solo pass for today (one use)</div>
+  <div class="row" style="gap:8px"><div class="seg" id="passSeg" style="flex:1"><button data-v="15">15 min</button><button data-v="30" class="on">30 min</button><button data-v="60">60 min</button></div><button class="btn" id="passMake">Make pass</button></div>
+  <div id="passOut" class="nm"></div>
+  <button class="btn" id="relock">Lock the game</button>
+ </div>
+ <div id="soloBox" class="hide nm" style="font-size:16px"></div>
  <button id="deploy">DEPLOY</button>
 </div>
 </div>
@@ -238,11 +246,9 @@ input[type=range]{flex:1;accent-color:var(--ac);height:28px}
 <div id="lockO" class="ov hide" style="z-index:22;background:rgba(6,8,11,.86)">
 <div class="setup" style="width:min(440px,92vw)">
  <h2 style="font:700 34px 'Chakra Petch';color:var(--ink);margin:0">STRIKEPOINT</h2>
- <p class="nm" style="font-size:16px">This game is locked. Ask the host for their game code, then join. You can play while the host has you allowed.</p>
+ <p class="nm" style="font-size:16px">This game is locked. Type your name, then the host's 4-digit game code to join, or a solo pass.</p>
  <input id="lkName" maxlength="14" placeholder="Your name" autocomplete="off" style="min-height:44px;padding:0 12px;background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--ink);font:600 16px Rajdhani">
- <div class="row" style="gap:8px"><input id="lkCode" inputmode="numeric" maxlength="4" placeholder="Game code" autocomplete="off" style="flex:1;min-height:44px;padding:0 12px;background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--ink);font:600 18px Rajdhani;letter-spacing:.2em"><button class="btn pri" id="lkJoin">Join</button></div>
- <details style="margin-top:8px"><summary class="nm" style="cursor:pointer">I am the owner</summary>
- <div class="row" style="gap:8px;margin-top:8px"><input id="lkPin" type="password" inputmode="numeric" maxlength="12" placeholder="Owner PIN" style="flex:1;min-height:44px;padding:0 12px;background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--ink);font:600 16px Rajdhani"><button class="btn" id="lkUnlock">Unlock</button></div></details>
+ <div class="row" style="gap:8px"><input id="lkCode" type="password" inputmode="numeric" maxlength="12" placeholder="Code" autocomplete="off" style="flex:1;min-height:44px;padding:0 12px;background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--ink);font:600 18px Rajdhani;letter-spacing:.2em"><button class="btn pri" id="lkGo">Go</button></div>
  <p id="lkMsg" class="nm warn"></p>
 </div></div>
 <div id="boot" style="position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:#0b0e12;font:700 28px 'Chakra Petch',sans-serif;color:#ece6d6">Loading Strikepoint…</div>
@@ -1179,7 +1185,7 @@ function myPeer(){if(!NET.room)return null;const m=NET.room.peers().find(p=>p.is
 async function netInit(){if(!window.claude||typeof window.claude.use!=='function'){netUI();return}
  let room=null;try{room=await window.claude.use('room')}catch(e){}
  if(!room){netUI();return}NET.lobby=room;room.onPeers(()=>{if(!NET.role)renderLobby()},()=>{NET.lobby=null;netUI()});netUI()}
-async function netHost(){if(!NET.lobby||NET.role)return;try{NET.code=String(1000+Math.random()*9000|0);NET.room=await NET.lobby.join('sp-'+NET.code,true);NET.role='host';if(typeof voiceAttach==='function')voiceAttach(NET.room);NET.msg='';
+async function netHost(){if(!NET.lobby||NET.role||(typeof LOCK!=='undefined'&&!LOCK.owner))return;try{NET.code=String(1000+Math.random()*9000|0);NET.room=await NET.lobby.join('sp-'+NET.code,true);NET.role='host';if(typeof voiceAttach==='function')voiceAttach(NET.room);NET.msg='';
  NET.lobby.presence({sp:{c:NET.code,n:nick(),m:S.mode,map:S.map}}).catch(()=>{});NET.room.presence({h:lobbyH()}).catch(()=>{});NET.room.onPeers(()=>{const sig=NET.room.peers().filter(p=>!p.sameTab&&p.presence&&p.presence.g).map(p=>p.peer+String(p.presence.g.n)).join('|');if(sig!==NET.sig){NET.sig=sig;netUI()}},()=>{})}catch(e){NET.room=null;NET.msg='Could not open a game room ('+((e&&e.code)||'error')+').'}netUI()}
 async function netJoin(code){code=String(code||'').replace(/\D/g,'');if(!NET.lobby||NET.role||code.length!==4){NET.msg='Enter the 4-digit code from the host.';netUI();return}
  try{NET.room=await NET.lobby.join('sp-'+code,false);NET.role='guest';if(typeof voiceAttach==='function')voiceAttach(NET.room);NET.code=code;NET.msg='';NET.lostT=0;NET.mid=-1;NET.gev=[];NET.room.presence({g:{n:nick(),sq:0,ev:[]}}).catch(()=>{})}
@@ -1343,22 +1349,43 @@ function setVoiceMode(m){VOICE.mode=m;S.voice=m;saveS();if(m==='off'){voiceDetac
 addEventListener('keydown',e=>{if(e.code==='KeyV'&&!e.repeat&&G.state==='play'){VOICE.ptt=true;applyMic()}});
 addEventListener('keyup',e=>{if(e.code==='KeyV'){VOICE.ptt=false;applyMic()}});
 setInterval(voiceTick,250);
-/* ================= OWNER LOCK (standalone): solo play and hosting need the owner PIN; others play only in an allowed hosted game ================= */
-const LOCK={hash:'9b994e44f7ddc3348d6c6fabb1feb4d68f9fb24bd51cfcf4d612db451e8f7dd6',owner:false,limit:S.limit||60,joinT:new Map()};
+/* ================= OWNER LOCK (standalone) ================= */
+const LOCK={hash:'9b994e44f7ddc3348d6c6fabb1feb4d68f9fb24bd51cfcf4d612db451e8f7dd6',owner:false,solo:0,limit:S.limit||60,joinT:new Map(),passMin:30};
 NET.allowed=new Set();NET.bye=new Set();
-try{LOCK.owner=localStorage.getItem('strikepoint.owner')===LOCK.hash}catch(e){}
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+try{LOCK.owner=sessionStorage.getItem('strikepoint.owner')===LOCK.hash}catch(e){}
+try{const s=JSON.parse(ls.get('strikepoint.solo')||'null');if(s&&s.date===today()&&s.ends>Date.now())LOCK.solo=s.ends}catch(e){}
 async function sha(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
-async function tryPin(){const v=$('#lkPin').value.trim();if(!v)return;let h='';try{h=await sha('strikepoint:'+v)}catch(e){}
- if(h===LOCK.hash){LOCK.owner=true;try{localStorage.setItem('strikepoint.owner',h)}catch(e){}lockUI();netUI()}else{$('#lkMsg').textContent='That PIN is not right.'}}
-function lockUI(){const lk=$('#lockO');if(!lk)return;const show=!LOCK.owner&&NET.role!=='guest'&&G.state==='menu';lk.classList.toggle('hide',!show);
- $('#deploy').classList.toggle('hide',!LOCK.owner);document.querySelectorAll('.ownerOnly').forEach(x=>x.classList.toggle('hide',!LOCK.owner))}
-function lockJoin(){S.nick=$('#lkName').value.slice(0,14);saveS();$('#nick').value=S.nick;netJoin($('#lkCode').value)}
+async function passFor(date,min){const h=await sha(LOCK.hash+'|'+date+'|'+min);return String(parseInt(h.slice(0,10),16)%1000000).padStart(6,'0')}
+async function lockGo(){const v=$('#lkCode').value.replace(/\D/g,''),msg=$('#lkMsg');S.nick=$('#lkName').value.slice(0,14);saveS();$('#nick').value=S.nick;msg.textContent='';if(!v)return;
+ if(v.length===4){netJoin(v);return}
+ let h='';try{h=await sha('strikepoint:'+v)}catch(e){}
+ if(h===LOCK.hash){LOCK.owner=true;try{sessionStorage.setItem('strikepoint.owner',h)}catch(e){}$('#lkCode').value='';lockUI();netUI();return}
+ for(const m of [15,30,60]){if(await passFor(today(),m)===v){if(ls.get('strikepoint.pass.'+v)){msg.textContent='That solo pass was already used today.';return}
+   ls.set('strikepoint.pass.'+v,'1');LOCK.solo=Date.now()+m*60000;ls.set('strikepoint.solo',JSON.stringify({date:today(),ends:LOCK.solo}));$('#lkCode').value='';lockUI();return}}
+ msg.textContent='That code did not work. A game code has 4 digits; solo passes only work on the day they were made.'}
+const soloLeft=()=>LOCK.solo?Math.max(0,LOCK.solo-Date.now()):0;
+function canSolo(){return LOCK.owner||soloLeft()>0}
+function lockUI(){const lk=$('#lockO');if(!lk)return;const show=!canSolo()&&NET.role!=='guest'&&G.state==='menu';lk.classList.toggle('hide',!show);
+ $('#deploy').classList.toggle('hide',!canSolo());document.querySelectorAll('.ownerOnly').forEach(x=>x.classList.toggle('hide',!LOCK.owner));
+ const net=$('#net');if(net)net.classList.toggle('hide',!LOCK.owner&&NET.role!=='guest');
+ const sb=$('#soloBox');if(sb){const l=soloLeft();sb.classList.toggle('hide',LOCK.owner||!l);sb.textContent=l?`Solo pass: ${Math.ceil(l/60000)} min left today`:''}}
+// owner tools
+$('#passSeg').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;LOCK.passMin=+b.dataset.v;$('#passSeg').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))};
+$('#passMake').onclick=async()=>{const c=await passFor(today(),LOCK.passMin);$('#passOut').innerHTML=`Today's ${LOCK.passMin}-minute solo pass: <b style="font:700 22px 'Chakra Petch';letter-spacing:.12em;color:var(--ink)">${c}</b><br>Works once, only today.`};
+$('#relock').onclick=()=>{LOCK.owner=false;try{sessionStorage.removeItem('strikepoint.owner')}catch(e){}if(NET.role)netLeave();lockUI()};
+// solo timer: warn, then end the match when time is up
+let soloWarned=false;setInterval(()=>{if(LOCK.owner||!LOCK.solo||NET.role==='guest')return;const l=soloLeft();
+ if(l<=0){LOCK.solo=0;if(G.state!=='menu'){toMenu()}$('#lkMsg').textContent='Solo time is over for today.';lockUI();return}
+ if(l<120000&&!soloWarned&&G.state==='play'){soloWarned=true;banner('2 minutes of solo time left','',null,3)}
+ if(G.state==='menu')lockUI()},2000);
 // host side: approvals and play-time limits
 function hostAllow(peer,ok){if(ok){NET.allowed.add(peer);LOCK.joinT.set(peer,Date.now());NET.bye.delete(peer)}else{NET.allowed.delete(peer);NET.bye.add(peer)}netUI();hostPresence()}
-function hostPresence(){if(NET.role==='host'&&G.state==='menu')NET.room.presence({h:{st:'lobby',n:nick(),ok:[...NET.allowed],bye:[...NET.bye]}}).catch(()=>{})}
+function hostPresence(){if(NET.role==='host'&&G.state==='menu')NET.room.presence({h:lobbyH()}).catch(()=>{})}
 setInterval(()=>{if(NET.role!=='host'||!LOCK.limit)return;const now=Date.now();
  for(const [peer,t] of LOCK.joinT)if(now-t>LOCK.limit*60000&&!NET.bye.has(peer)){NET.allowed.delete(peer);NET.bye.add(peer);const e=G.ents.find(x=>x.remote===peer);if(e&&G.state!=='menu')dropRemote(e);banner('Play time over for a friend','They were sent back to the locked screen',null,3);netUI();hostPresence()}},5000);
-$('#lkJoin').onclick=lockJoin;$('#lkCode').onkeydown=e=>{if(e.key==='Enter')lockJoin()};$('#lkUnlock').onclick=tryPin;$('#lkPin').onkeydown=e=>{if(e.key==='Enter')tryPin()};$('#lkName').value=S.nick||'';
+$('#lkGo').onclick=lockGo;$('#lkCode').onkeydown=e=>{if(e.key==='Enter')lockGo()};$('#lkName').value=S.nick||'';
 /* ================= MODES ================= */
 function ffaPoint(e){let best=null,bd=-1;for(let k=0;k<16;k++){const c=pick(W.open),p=cc(c);let md=1e9;for(const o of G.ents)if(o!==e&&o.alive)md=Math.min(md,o.pos.distanceTo(p));if(md>bd){bd=md;best=p}}return best}
 function randIn(r){const l=cellsIn(r);return cc(pick(l.length?l:W.open)).add(new V3(rand(-.6,.6),0,rand(-.6,.6)))}
@@ -1555,7 +1582,7 @@ function updateCamera(dt){const p=G.P;G.shake=Math.max(0,G.shake-dt*2);const sh=
  cam.updateProjectionMatrix()}
 
 /* ================= FLOW ================= */
-function startMatch(){if(NET.role==='guest'||(typeof LOCK!=='undefined'&&!LOCK.owner))return;audioInit();G.net=NET.role==='host'?'host':null;if(G.net){NET.mid++;NET.ev=[];NET.end=0}
+function startMatch(){if(NET.role==='guest'||(typeof LOCK!=='undefined'&&!canSolo()))return;audioInit();G.net=NET.role==='host'?'host':null;if(G.net){NET.mid++;NET.ev=[];NET.end=0}
  G.mode=S.mode;G.Mode={dm:DM,gg:GG,bomb:BOMB}[S.mode];G.diff=S.diff;buildWorld(S.map);actors.clear();G.ents=[];EID=0;clearNades();clearDrops();G.bomb=null;T=0;G.frame=0;cache={};G.countT=0;G.lastCnt=0;
  const ally=S.faction,enemy=ally==='V'?'R':'V',used={V:0,R:0},cnt={V:0,R:0},tagC=t=>t==='V'?'#8fbcff':'#ff9c80';
  const guests=G.net?NET.room.peers().filter(p=>!p.sameTab&&p.presence&&p.presence.g&&(!NET.allowed||NET.allowed.has(p.peer))).slice(0,4):[],humans=1+guests.length;
