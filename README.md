@@ -2,7 +2,7 @@
 
 A 3D first-person tactical shooter that runs in the browser: Vanguards vs Renegades, four maps, bomb defusal, deathmatch and gun game, up to nine bots, grenades, weapon pickups, and online play with voice chat.
 
-Play: https://lazydaoist14.github.io/strikepoint/
+Play: https://lazydaoist14.github.io/Strikepoint/
 
 - The game is locked. The owner unlocks it on their own computer with the owner PIN to play solo or host.
 - Friends open the link, type their name and the host's 4-digit game code, and play once the host presses Allow. The host can set a play-time limit.
