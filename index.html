@@ -929,8 +929,8 @@ const KH=[[0,0,0,0,0,0,0],[.25,.03,.04,.12,.45,.1,-.2],[.38,-.14,.06,-.38,-.05,.
 function kfA(K,t){let i=0;while(i<K.length-2&&t>K[i+1][0])i++;const A=K[i],B=K[i+1],u=sstep((t-A[0])/((B[0]-A[0])||1));return A.map((v,j)=>lerp(v,B[j],u))}
 function updateVM(dt,mx,my){updCasings(dt);const p=G.P;if(!p||!p.alive){VM.root.visible=false;return}setVM();const wi=p.slots[p.cur];VM.root.visible=!p.scoped;if(!wi||!VM.gun)return;
  const w=wi.w,U=VM.gun.userData,c=w.cat;
- const sp=Math.hypot(p.vel.x,p.vel.z)/RUN*(1-p.ads*.85),A=p.ads;let [x,y,z]=VM.base,[rx,ry,rz]=A>.5?[0,0,0]:VM.rot;
- if(A>0){const az=({bulldog:-.74,brute:-.72,titan:-.72,rhino:-.74,kodiak:-.64,raptor:-.62})[VM.id]||({pistol:-.5,smg:-.58}[c]||-.62);x=lerp(x,0,A);y=lerp(y,-U.sightY-.006*(-az/.6),A);z=lerp(z,az,A)}
+ const sp=Math.hypot(p.vel.x,p.vel.z)/RUN*(1-p.ads*.85),A=p.ads;let [x,y,z]=VM.base,[rx,ry,rz]=VM.rot;
+ if(A>0){x+=.015*A;y-=.035*A;z+=.015*A}
  if(p.onGround&&sp>.1){VM.bob+=dt*(4+sp*7);x+=Math.cos(VM.bob)*.011*sp;y+=Math.abs(Math.sin(VM.bob))*.014*sp}
  VM.sx=lerp(VM.sx,clamp(-mx*.0005,-.04,.04)*(1-A*.7),Math.min(1,dt*10));VM.sy=lerp(VM.sy,clamp(my*.0005,-.04,.04)*(1-A*.7),Math.min(1,dt*10));x+=VM.sx;y+=VM.sy;ry+=VM.sx*2;
  if(!p.onGround)y+=.02;
@@ -1194,7 +1194,7 @@ async function netLeave(){if(typeof voiceDetach==='function')voiceDetach();const
 function voiceUI(){if(typeof VOICE==='undefined'||!VOICE.supported)return '';const m=VOICE.mode;return `<div class="nm" style="margin-top:6px">Voice chat</div><div class="seg" id="vseg"><button data-v="off" class="${m==='off'?'on':''}">Off</button><button data-v="ptt" class="${m==='ptt'?'on':''}">Hold V to talk</button><button data-v="open" class="${m==='open'?'on':''}">Open mic</button></div>`}
 function bindVoice(){const v=$('#vseg');if(v)v.onclick=ev=>{const b=ev.target.closest('button');if(b)setVoiceMode(b.dataset.v)}}
 function netUI(){if(typeof lockUI==='function')setTimeout(lockUI,0);const el=$('#netBody');if(!el)return;const dep=$('#deploy');dep.disabled=false;dep.textContent='DEPLOY';
- if(!NET.lobby){el.innerHTML='<p class="nm">Online play turns on when this page is opened from its claude.ai link. Both players need to be signed in to Claude and invited to this page.</p>';return}
+ if(!NET.lobby){el.innerHTML='<p class="nm">Online play is not available in this view. Every player must be signed in to Claude and invited to this page by name (Share, then add people). Anyone who opens it through a public link can play solo against bots, but cannot join online games.</p>';return}
  const msg=NET.msg?`<p class="nm warn">${esc(NET.msg)}</p>`:'';
  if(NET.role==='host'){const fr=NET.room?NET.room.peers().filter(p=>!p.sameTab&&p.presence&&p.presence.g):[];
   el.innerHTML=`<div class="code">Game code <b>${esc(NET.code)}</b></div><p class="nm">Your friend opens this page, presses Join and types the code.</p>
@@ -1516,7 +1516,7 @@ function updateHUD(dt){const p=G.P,M=G.Mode;
  setH('wn',H.wname,wi?wi.w.name:'');setH('am',H.ammoN,wi&&wi.w.mag?`${wi.mag}<span> / ${wi.res}</span>`:wi&&wi.w.cat==='nade'?`${p.nades[wi.w.id]}<span> left</span>`:'',1);
  setH('gg',H.gg,G.mode==='gg'?(p.ggLevel<LADDER.length-1?`${2-(p.ggK||0)} kill${2-(p.ggK||0)>1?'s':''} to ${WD[LADDER[p.ggLevel+1]].name}`:'1 knife kill to win'):'');
  // crosshair
- const show=p.alive&&!p.scoped&&wi&&!(wi.w.cat==='sniper')&&!(p.ads>.5);H.xh.classList.toggle('ads',p.alive&&p.ads>.5);H.xh.style.display=show?'':'none';
+ const show=p.alive&&!p.scoped&&wi&&!(wi.w.cat==='sniper');H.xh.style.display=show?'':'none';
  if(show){const s=spreadOf(p,wi.w),px=Math.tan(s*DEG)/Math.tan(cam.fov*DEG/2)*innerHeight/2;H.xh.style.setProperty('--g',(3+Math.min(60,px))+'px')}
  H.scope.style.opacity=p.alive&&p.scoped?1:0;$('#flashO').style.opacity=blindAmt();
  // progress & hints
