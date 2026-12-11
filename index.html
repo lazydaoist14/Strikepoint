@@ -980,7 +980,7 @@ function muzzleWorld(e){if(e.isPlayer)return new V3(.13,-.11,-.6).applyMatrix4(c
 function fire(e,pressed){const wi=e.slots[e.cur];if(!wi||e.switchT>0||!e.alive)return false;const w=wi.w;if(T<e.nextShot)return false;
  if(w.cat==='knife'){melee(e,false);return true}if(w.cat==='bomb')return false;if(w.cat==='nade'){if(pressed&&!e.isPlayer)startThrow(e,false);return false}if(e.reloadT>0)return false;if(!w.auto&&!pressed)return false;
  if(wi.mag<=0){if(pressed&&e.isPlayer)sfx.click();if(wi.res>0)reload(e);e.nextShot=T+.2;return false}
- wi.mag--;e.nextShot=T+60/w.rpm;e.lastShot=T;const sp=spreadOf(e,w),a=Math.random()*TAU,r=Math.sqrt(Math.random())*sp*DEG;
+ wi.mag--;e.nextShot=T+60/w.rpm;e.lastShot=T;e.prot=0;const sp=spreadOf(e,w),a=Math.random()*TAU,r=Math.sqrt(Math.random())*sp*DEG;
  const yaw=e.yaw+e.recoilY*DEG+e.aimErrY*DEG+Math.cos(a)*r,pitch=e.pitch+e.recoil*DEG+e.aimErrP*DEG+Math.sin(a)*r;
  shoot(e,eyePos(e),yaw,pitch,w);
  const D=DIFF[G.diff],ctl=e.ai?(1-D.spray):1;e.sprayN++;
@@ -1012,6 +1012,7 @@ function meleeHit(e,heavy){const wi=e.slots[e.cur];if(!wi||wi.w.cat!=='knife'||!
  if(best){let dm=heavy?w.heavy:w.dmg;const fwd=dirFrom(best.yaw,0);if(fwd.x*d.x+fwd.z*d.z>.5)dm*=2;sfx.stab();blood(o.clone().addScaledVector(d,Math.min(bt,1.5)),d);hurt(best,e,w,dm,'body',d)}
  else if(wt<w.reach&&e.isPlayer){const p=o.clone().addScaledVector(d,wt);for(let i=0;i<5;i++)FX.spark.emit(p.x,p.y,p.z,rand(-2,2),rand(0,2),rand(-2,2),1,.8,.4,.03,.2,10)}}
 function hurt(v,a,w,dmg,zone,dir){if(!v.alive)return;if(a&&a!==v&&!isEnemy(a,v))return;
+ if(v.prot&&T<v.prot&&a!==v)return;
  if(G.net==='guest'){if(a===G.P&&v!==a){netGuestEv('d',v.id,Math.round(dmg*10)/10,zone,w.id);hudHit(zone==='head',false)}return}
  let hp=dmg;if(v.armor>0&&zone!=='leg'&&(zone!=='head'||v.helmet)){hp=dmg*(.5+.5*(w.pen||.5));v.armor=Math.max(0,v.armor-dmg*.5)}
  v.hp-=hp;if(v.remote)netEv('h',a?a.id:-1,v.id,Math.round(hp));v.lastHit=a;v.lastHitT=T;if(v.ai&&a&&!v.ai.target){v.ai.inv=a.pos.clone();v.ai.invT=T}
@@ -1043,7 +1044,7 @@ function botThink(b,dt){const ai=b.ai,D=DIFF[G.diff];weaponTick(b,dt);if(!b.aliv
  if(frozen){b.vel.x=b.vel.z=0;moveEnt(b,dt);return}
  botWeapon(b);const wi=b.slots[b.cur],w=wi?wi.w:WD.knife;
  ai.scan-=dt;if(ai.scan<=0){ai.scan=.1+Math.random()*.05;const t=senseTarget(b,D);
-  if(t){if(ai.target!==t){ai.target=t;ai.react=D.react*rand(.7,1.3);ai.ey=rand(-1,1)*D.err*2.5;ai.ep=rand(-.6,1)*D.err*1.5;ai.head=Math.random()<D.hs}ai.visible=true;ai.seen=T;ai.last=t.pos.clone()}
+  if(t){if(ai.target!==t){ai.target=t;ai.react=D.react*rand(.7,1.3)*(G.mode==='ctf'?ctfd().react:1);ai.ey=rand(-1,1)*D.err*2.5;ai.ep=rand(-.6,1)*D.err*1.5;ai.head=Math.random()<D.hs}ai.visible=true;ai.seen=T;ai.last=t.pos.clone()}
   else{ai.visible=false;if(ai.target&&(!ai.target.alive||T-ai.seen>4))ai.target=null}}
  if(ai.target&&!ai.target.alive){ai.target=null;ai.visible=false}
  let mv=null,spK=1,wantYaw=null,wantPitch=0;const busy=G.bomb&&(G.bomb.planting===b||G.bomb.defuser===b);
@@ -1181,6 +1182,8 @@ function guestNearDrop(e){let best=null,bd=1.9;for(const g of GD.values()){const
 /* ================= CAPTURE THE FLAG ================= */
 const teamMode=()=>G.mode==='bomb'||G.mode==='ctf';
 const FLAG_C={V:0x3d8bff,R:0xff5a36};
+const CTFD={easy:{def:.2,react:1.6,resp:7,light:1},normal:{def:.3,react:1.25,resp:5.5,light:0},hard:{def:.4,react:1,resp:4.5,light:0},elite:{def:.45,react:1,resp:4,light:0}};
+const ctfd=()=>CTFD[G.diff]||CTFD.normal;
 function flagMesh(t){const g=new THREE.Group(),pole=new THREE.Mesh(cylG(.035,2.4),MATS.met());pole.position.y=1.2;g.add(pole);
  const top=new THREE.Mesh(sph(.06),MATS.met());top.position.y=2.42;g.add(top);
  const cg=new THREE.PlaneGeometry(1.1,.7,8,3);cg.translate(.55,0,0);const cm=new THREE.MeshStandardMaterial({color:col(FLAG_C[t]),side:THREE.DoubleSide,roughness:.8,emissive:col(FLAG_C[t]),emissiveIntensity:.25});
@@ -1197,11 +1200,11 @@ function placeFlagMesh(f,dt){const m=f.mesh;if(f.state==='carried'&&f.carrier){c
 function ctfDrop(f,p){f.state='dropped';f.carrier=null;f.dropT=T;f.pos.set(p.x,groundAt(p.x,p.z,.2,p.y+.5)+.02,p.z)}
 const CTF={name:'Capture the Flag',ffa:false,free:true,WIN:3,
  init(){G.score={V:0,R:0};G.countT=5;G.timeLeft=600;G.flags={V:mkFlag('V'),R:mkFlag('R')};
-  for(const t of ['V','R']){const L=shuffle(G.ents.filter(e=>e.ai&&e.team===t));L.forEach((e,i)=>e.ai.role=i<Math.ceil(L.length*.6)?'att':'def')}
+  for(const t of ['V','R']){const L=shuffle(G.ents.filter(e=>e.ai&&e.team===t));const nd=Math.round(L.length*ctfd().def);L.forEach((e,i)=>e.ai.role=i<L.length-nd?'att':'def')}
   for(const e of G.ents)this.spawn(e)
   banner('Capture the Flag',`Steal the enemy flag and bring it to yours · first to ${this.WIN}`,null,2.6,1)},
- spawn(e){const L=cellsIn(W.M.spawns[e.team]),p=cc(pick(L.length?L:W.open));placeEnt(e,p.x+rand(-.6,.6),p.z+rand(-.6,.6));dmLoadout(e)},
- onKill(v,a){v.respawnT=T+4;for(const f of Object.values(G.flags))if(f.state==='carried'&&f.carrier===v){ctfDrop(f,v.pos);banner(v.team===G.P.team?'Flag dropped':`${v.team==='V'?'Renegade':'Vanguard'} flag dropped`,'',FLAG_C[f.team]===FLAG_C.V?'#7fb2ff':'#ff8a6a',1.4,1)}},
+ spawn(e){const L=cellsIn(W.M.spawns[e.team]),p=cc(pick(L.length?L:W.open));placeEnt(e,p.x+rand(-.6,.6),p.z+rand(-.6,.6));dmLoadout(e);e.prot=T+2.5;if(e.ai&&ctfd().light){e.slots={};give(e,'knife');give(e,pick(['wasp','kestrel','bulldog','wasp','kestrel','raptor','kodiak']));give(e,pick(['viper','hornet']));equip(e,bestSlot(e),true)}},
+ onKill(v,a){v.respawnT=T+(v.ai?ctfd().resp:3);for(const f of Object.values(G.flags))if(f.state==='carried'&&f.carrier===v){ctfDrop(f,v.pos);banner(v.team===G.P.team?'Flag dropped':`${v.team==='V'?'Renegade':'Vanguard'} flag dropped`,'',FLAG_C[f.team]===FLAG_C.V?'#7fb2ff':'#ff8a6a',1.4,1)}},
  update(dt){const F=G.flags;for(const f of Object.values(F))placeFlagMesh(f,dt);if(G.countT>0)return;G.timeLeft-=dt;
   for(const e of G.ents)if(!e.alive&&T>e.respawnT)this.spawn(e);
   for(const t of ['V','R']){const f=F[t],o=F[t==='V'?'R':'V'];
@@ -1210,7 +1213,7 @@ const CTF={name:'Capture the Flag',ffa:false,free:true,WIN:3,
      const mine=c.team===G.P.team,nm=c===G.P?nick():c.name,sub=`${c.team==='V'?'Vanguards':'Renegades'} ${G.score[c.team]} – ${G.score[c.team==='V'?'R':'V']}`,cl=c.team==='V'?'#7fb2ff':'#ff8a6a';banner(`${c===G.P?'You':nm} captured the flag!`,sub,cl,2.4);netEv('b',`${nm} captured the flag!`,sub,cl,2.4);
      netEv('r',c.team);sfx.round(mine);if(G.score[c.team]>=this.WIN){endMatch(c.team);return}}continue}
    if(f.state==='dropped'&&T-f.dropT>25){f.state='home';f.pos.copy(f.home);banner(`${t==='V'?'Vanguard':'Renegade'} flag returned`,'',t==='V'?'#7fb2ff':'#ff8a6a',1.4,1);continue}
-   for(const e of G.ents){if(!e.alive||Math.hypot(e.pos.x-f.pos.x,e.pos.z-f.pos.z)>1.3||Math.abs(e.pos.y-f.pos.y)>1.6)continue;
+   for(const e of G.ents){if(!e.alive||Math.hypot(e.pos.x-f.pos.x,e.pos.z-f.pos.z)>1.7||Math.abs(e.pos.y-f.pos.y)>1.6)continue;
     if(e.team!==t){if(Object.values(F).some(q=>q.carrier===e))continue;f.state='carried';f.carrier=e;sfx.tick();banner(e===G.P?'You have the enemy flag!':`${e.name} took the ${t==='V'?'Vanguard':'Renegade'} flag`,e===G.P?'Bring it to your base':'',t==='V'?'#7fb2ff':'#ff8a6a',1.8,e===G.P?0:1);break}
     else if(f.state==='dropped'){f.state='home';f.pos.copy(f.home);banner(`${e===G.P?'You':e.name} returned the ${t==='V'?'Vanguard':'Renegade'} flag`,'',t==='V'?'#7fb2ff':'#ff8a6a',1.4,1);break}}}
   if(G.timeLeft<=0){if(G.score.V===G.score.R){if(!G.ot){G.ot=1;G.timeLeft=90;banner('Overtime','Next capture wins',null,2.2,1);this.WIN=Math.max(G.score.V,G.score.R)+1}else endMatch(null)}else endMatch(G.score.V>G.score.R?'V':'R')}},
