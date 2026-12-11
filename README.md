@@ -1,6 +1,6 @@
 # Strikepoint
 
-A 3D first-person tactical shooter that runs in the browser: Vanguards vs Renegades, four maps, bomb defusal, deathmatch and gun game, up to nine bots, grenades, weapon pickups, and online play with voice chat.
+A 3D first-person tactical shooter that runs in the browser: Vanguards vs Renegades, four maps, bomb defusal, capture the flag, deathmatch and gun game, up to nine bots, grenades, weapon pickups, and online play with voice chat.
 
 Play: https://lazydaoist14.github.io/Strikepoint/
 
